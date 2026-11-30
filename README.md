@@ -4,7 +4,18 @@
 
 ## Установка
 
-Нужны Python 3.12, FFmpeg в `PATH` и Git. Команды для Windows PowerShell.
+Нужны Python 3.12, Git и FFmpeg. Команды ниже предназначены для Windows PowerShell.
+
+1. Скачайте готовую сборку FFmpeg из раздела **Windows EXE Files** и распакуйте архив. [Скачать FFmpeg](https://ffmpeg.org/download.html#build-windows)
+2. Откройте в Windows **Переменные среды**. В пользовательскую переменную `Path` добавьте папку `bin`, в которой находятся `ffmpeg.exe` и `ffprobe.exe`, например `C:\ffmpeg\bin`.
+3. Откройте новое окно PowerShell и убедитесь, что обе команды показывают версию.
+
+```powershell
+ffmpeg -version
+ffprobe -version
+```
+
+Затем клонируйте репозиторий и установите зависимости Python.
 
 ```powershell
 git clone https://github.com/KorolDz/Detection.git
