@@ -7,6 +7,22 @@ from media_verify.media import AudioData, MediaError
 from scripts import check_unlabelled_music as check
 
 
+@pytest.mark.parametrize("missing", ("generated", "original"))
+def test_evaluate_names_folder_with_missing_manifest(tmp_path, missing):
+    generated, original = tmp_path / "generated", tmp_path / "original"
+    for folder in (generated, original):
+        if folder.name != missing:
+            folder.mkdir()
+            (folder / "download-manifest.json").write_text("{}", encoding="utf-8")
+    output = tmp_path / "output"
+
+    with pytest.raises(ValueError, match=r"download-manifest\.json") as error:
+        check.evaluate(generated, original, tmp_path / "model", tmp_path / "external.json", output, "cpu")
+
+    assert str(tmp_path / missing) in str(error.value)
+    assert not output.exists()
+
+
 def test_original_paths_are_read_inside_the_zip_not_extracted(tmp_path):
     file = tmp_path / "netBloc-51.zip"
     with zipfile.ZipFile(file, "w") as archive:

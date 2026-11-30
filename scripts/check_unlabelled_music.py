@@ -121,7 +121,7 @@ def evaluate(generated, original, root, external, output, device, use_available_
     manifest_folders = (generated,) if use_available_netbloc else (generated, original)
     for folder in manifest_folders:
         if not (folder / "download-manifest.json").is_file():
-            raise ValueError(f"В {folder} нет завершённой загрузки. Запустите scripts.download_unlabelled_music.")
+            raise ValueError(f"Поместите подготовленные аудиофайлы и download-manifest.json в {folder}.")
     output.mkdir(parents=True, exist_ok=True)
     with FileLock(output / "evaluation.lock", timeout=0), TemporaryDirectory(dir=output) as work:
         local_manifest = available_netbloc(original) if use_available_netbloc else None

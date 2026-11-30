@@ -62,6 +62,10 @@ __pycache__/
 /scripts/evaluate_unlabeled_speech.py
 /scripts/speech_unlabeled_downloads.json
 
+# Самостоятельные загрузчики проверочных корпусов
+/scripts/download_pyara.py
+/scripts/download_unlabelled_music.py
+
 # Отдельные комплекты прежних детекторов
 /vendor/aasist/
 /vendor/sonics/
