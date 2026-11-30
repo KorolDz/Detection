@@ -1,0 +1,121 @@
+"""Local Streamlit demonstration interface."""
+
+import json
+import hashlib
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).parent / "src"))
+
+from media_verify.config import SPEECH_TF_ACTIVE_VERSION
+from media_verify.pipeline import analyze_file, combine_with_video_result
+from media_verify.storage import list_results, save_result
+
+st.set_page_config(page_title="Проверка аудио на ИИ", page_icon="🎧", layout="centered")
+st.title("Проверка аудио на ИИ")
+st.write("Загрузите аудиофайл или видео. Анализ выполняется на этом компьютере; файл не отправляется в сторонние сервисы.")
+
+choice = st.radio("Что проверяем", ("Речь", "Музыка"), horizontal=True)
+mode = "music_tf" if choice == "Музыка" else "speech_tf"
+if mode == "music_tf":
+    st.caption("Проверка полной генерации трека. Требуется хотя бы 12 секунд аудио.")
+else:
+    st.caption(f"XLS-R + MLP {SPEECH_TF_ACTIVE_VERSION}. Для оценки нужна хотя бы 1 секунда распознанной речи в одном окне.")
+upload_types = ["wav", "mp3", "mp4", "avi", "mov"] if mode == "music_tf" else [
+    "wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "webm", "mp4", "avi", "mov",
+]
+uploaded = st.file_uploader("Аудио или видео", type=upload_types)
+suffix = Path(uploaded.name).suffix.lower() if uploaded is not None else ""
+if uploaded is not None and suffix.removeprefix(".") not in upload_types:
+    st.warning(f"Допустимые форматы — {', '.join(upload_types).upper()}.")
+    uploaded = None
+if st.button("Проверить", type="primary", disabled=uploaded is None):
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temporary:
+            temp_path = Path(temporary.name)
+            temporary.write(uploaded.getbuffer())
+        with st.spinner("Анализируем звуковую дорожку…"):
+            if mode == "music_tf":
+                result = analyze_file(temp_path, mode, device=os.getenv("MEDIA_VERIFY_MUSIC_DEVICE", "auto"))
+            else:
+                result = analyze_file(temp_path)
+        result["file_name"] = uploaded.name
+        result["history_id"] = save_result(result)
+        st.session_state["last_result"] = result
+    except Exception as exc:
+        st.error(f"Анализ не выполнен: {exc}")
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+result = st.session_state.get("last_result")
+if result is not None and (result["mode"] != mode or uploaded is None or
+        (mode == "speech_tf" and result.get("model_version") != SPEECH_TF_ACTIVE_VERSION) or
+        uploaded.name != result["file_name"] or hashlib.sha256(uploaded.getbuffer()).hexdigest() != result.get("sha256")):
+    result = None
+    st.session_state.pop("last_result", None)
+if result:
+    if result["status"] != "ok":
+        st.warning(result["error"])
+    else:
+        labels = {"suspected_fake": "Есть признаки синтеза", "no_signs_found": "Признаков синтеза не найдено",
+                  "inconclusive": "Результат неоднозначен"}
+        st.subheader(f"По записи в целом — {labels[result['verdict']].lower()}")
+        st.metric("Балл модели", f"{result['raw_score']:.3f}")
+        st.caption(f"Порог синтеза {result['threshold']:.3f} · Длительность {result['duration_seconds']:.1f} с")
+    if mode == "music_tf" and result.get("device"):
+        st.caption(f"Устройство TensorFlow · {result['device']}")
+    localization = result.get("speech_localization")
+    if localization and localization["status"] != "insufficient_speech":
+        st.subheader("Подозрительные фрагменты")
+        if localization["regions"]:
+            rows = [{"Начало, с": region["start_seconds"], "Конец, с": region["end_seconds"],
+                     "Максимальный балл": region["peak_score"], "Окон выше порога или на пороге": len(region["window_indices"])}
+                    for region in localization["regions"]]
+            st.dataframe(pd.DataFrame(rows).round(3), hide_index=True)
+            st.caption("Таймкоды показывают границы подозрительных окон. Границы подмены могут отличаться.")
+        else:
+            st.caption("По речевым окнам подозрительные фрагменты не найдены.")
+    segments = pd.DataFrame(result["segments"])
+    if not segments.empty:
+        st.subheader("Оценки по участкам")
+        if segments["raw_score"].notna().any():
+            st.line_chart(segments.set_index("start_seconds")["raw_score"], y_label="Оценка модели")
+        if "status" in segments:
+            segments["status"] = segments["status"].map({"ok": "Проанализирован", "silence": "Тишина",
+                                                        "insufficient_speech": "Недостаточно речи"})
+        st.dataframe(segments.rename(columns={"start_seconds": "Начало, с", "end_seconds": "Конец, с", "speech_seconds": "Речь, с",
+                                              "raw_score": "Оценка", "status": "Участок"}), hide_index=True)
+    st.download_button("Скачать отчёт JSON", data=json.dumps(result, ensure_ascii=False, indent=2), file_name="analysis.json", mime="application/json")
+    if mode == "speech_tf" and result["source_kind"] == "video":
+        st.subheader("Общий результат для видео")
+        visual_upload = st.file_uploader("JSON результата видеомодуля (необязательно)", type=["json"], key="visual_result")
+        if visual_upload is not None:
+            try:
+                visual_result = json.load(visual_upload)
+                combined = combine_with_video_result(result, visual_result)
+                st.write({
+                    "Итог": combined["overall_verdict"],
+                    "Оценка аудио": result["probability"] if result["calibrated"] else result["raw_score"],
+                    "Вывод видеомодуля": visual_result["verdict"],
+                    "Оценка изображения": visual_result.get("probability", visual_result.get("raw_score")),
+                })
+                st.download_button("Скачать общий отчёт JSON", data=json.dumps(combined, ensure_ascii=False, indent=2), file_name="combined_analysis.json", mime="application/json")
+            except (ValueError, TypeError) as exc:
+                st.error(f"Не удалось объединить результаты: {exc}")
+        else:
+            st.caption("Результат изображения можно подключить через JSON от видеомодуля. Оценки выводятся раздельно.")
+
+with st.expander("История проверок"):
+    history = list_results()
+    if history:
+        st.dataframe(pd.DataFrame(history), hide_index=True)
+    else:
+        st.write("Проверок пока нет.")
+

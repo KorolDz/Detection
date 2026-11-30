@@ -1,0 +1,13 @@
+{
+  "tcm_add": {
+    "url": "https://github.com/ductuantruong/tcm_add",
+    "revision": "726387eb731223a21d551476349f8f8f680a3375",
+    "license": "TCM_LICENSE"
+  },
+  "xlsr_aasist_df": {
+    "url": "https://github.com/TakHemlata/SSL_Anti-spoofing",
+    "revision": "4acaa61dcef5f7610f43aa4d0b29c4559b970cd2",
+    "license": "AASIST_LICENSE"
+  },
+  "changes": "Only inject the SSL frontend, remove the fairseq loader and adjust the local conformer import; inference heads are preserved."
+}

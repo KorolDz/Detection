@@ -1,0 +1,5 @@
+{
+  "url": "https://download.pytorch.org/torchaudio/models/wav2vec2_xlsr_300m.pth",
+  "sha256": "2ad6f8ff9711c7acc72fbc6ffcdba6bc2582fba92c6b056d71de8a4ed77b6b22",
+  "size": 1261921380
+}

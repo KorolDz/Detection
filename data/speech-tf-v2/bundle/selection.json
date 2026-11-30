@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "model": "mlp",
+  "model_sha256": "330753154e3d3cbcf2e3d1add58500bfd0b78cd3fbc37b78475f81deffc4ce25",
+  "manifest_sha256": "7ce71c1cb68a7f6fa7c8690ea5d0d09bd0451dc0cb84bc487d921418e9ff42bb",
+  "extraction": {
+    "encoder_sha256": "2ad6f8ff9711c7acc72fbc6ffcdba6bc2582fba92c6b056d71de8a4ed77b6b22",
+    "vad_preprocess_sha256": "b52284401c12fac6dd629c5d92efb8afa0522f0014849b78b752b1428b7e686e",
+    "layers": [
+      6,
+      12,
+      18,
+      24
+    ],
+    "pooling": "per_window_mean_and_population_std",
+    "waveform_normalization": "per_window_layer_norm",
+    "precision": "amp_fp16",
+    "batch_size": 12,
+    "torch": "2.5.1+cu121",
+    "torchaudio": "2.5.1+cu121",
+    "feature_code_sha256": "20e202bcac03ed52f1388db80002ef5c38b0010ea0f8235ad1b93ad8b8491706"
+  },
+  "feature_cache_identity": {
+    "extraction": {
+      "encoder_sha256": "2ad6f8ff9711c7acc72fbc6ffcdba6bc2582fba92c6b056d71de8a4ed77b6b22",
+      "vad_preprocess_sha256": "b52284401c12fac6dd629c5d92efb8afa0522f0014849b78b752b1428b7e686e",
+      "layers": [
+        6,
+        12,
+        18,
+        24
+      ],
+      "pooling": "per_window_mean_and_population_std",
+      "waveform_normalization": "per_window_layer_norm",
+      "precision": "amp_fp16",
+      "batch_size": 12,
+      "torch": "2.5.1+cu121",
+      "torchaudio": "2.5.1+cu121",
+      "feature_code_sha256": "20e202bcac03ed52f1388db80002ef5c38b0010ea0f8235ad1b93ad8b8491706"
+    },
+    "manifest_sha256": "7ce71c1cb68a7f6fa7c8690ea5d0d09bd0451dc0cb84bc487d921418e9ff42bb",
+    "cache_code_sha256": "70dc0edacb80880754189da3fedfd881c6450f0194ed565cbb3e6e98beca5b21",
+    "augmentation_code_sha256": {
+      "speech_benchmark.py": "b6ee0671f1d80c57482a25c990c0754ebbd396762c500a49829e99ed1a56cf0b",
+      "custom_augmentation.py": "e87d8c0a22bf7dc079cc84b6e60793a5b1f2c4f280ba86e1a0f4ef4fc6ac1968"
+    }
+  },
+  "validation_sha256": "6f77d8e72cc94d44993ddd8ffafaea3ad42cc47a5772905bb8d545593bf48f30",
+  "threshold": 0.10284493118524551,
+  "target_fpr": 0.05,
+  "detects_synthesis_at_target": true,
+  "calibration_cohorts_sha256": "81d055ebecdfdfa36a03cca274fb9cad9dfa0e238e34f85a2a50752101da531d"
+}

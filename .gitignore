@@ -1,0 +1,74 @@
+# Локальное окружение, кэши и сборка Python
+/.venv/
+/venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.egg-info/
+/build/
+/dist/
+
+# Локальные настройки и история анализа
+/.streamlit/secrets.toml
+/.env
+/.env.*
+!/.env.example
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.sqlite3-journal
+
+# Данные, отчёты, веса и промежуточные файлы загрузки
+/data/*
+/reports/
+/models/
+*.keras
+*.pth
+*.pt
+*.safetensors
+*.part
+*.download
+.download.lock
+
+# Комплекты для анализа речи и музыки
+!/data/speech-tf-v2/
+/data/speech-tf-v2/*
+!/data/speech-tf-v2/bundle/
+/data/speech-tf-v2/bundle/*
+!/data/speech-tf-v2/bundle/mlp.keras
+!/data/speech-tf-v2/bundle/selection.json
+!/data/speech-tf-v2/encoder/
+/data/speech-tf-v2/encoder/*
+!/data/speech-tf-v2/encoder/provenance.json
+!/data/speech-tf-v2/encoder/LICENSE
+
+!/data/music-tf-v4/
+/data/music-tf-v4/*
+!/data/music-tf-v4/bundle/
+/data/music-tf-v4/bundle/*
+!/data/music-tf-v4/bundle/model.keras
+!/data/music-tf-v4/bundle/selection.json
+
+# Локальные тесты скачивания и исторические прогоны речевой v1
+/tests/test_download_*.py
+/tests/test_legacy_speech_models.py
+/tests/test_check_real_speech.py
+/tests/test_evaluate_synthetic_speech.py
+/tests/test_unlabeled_speech.py
+/scripts/check_real_speech.py
+/scripts/download_synthetic_speech.py
+/scripts/download_unlabeled_speech.py
+/scripts/evaluate_synthetic_speech.py
+/scripts/evaluate_unlabeled_speech.py
+/scripts/speech_unlabeled_downloads.json
+
+# Отдельные комплекты прежних детекторов
+/vendor/aasist/
+/vendor/sonics/
+
+# Локальная документация и материалы проекта
+/docs/
+/notes/
+/specs/
+/AGENTS.md
+/analysis.sqlite3
