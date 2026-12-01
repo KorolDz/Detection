@@ -1,0 +1,79 @@
+# Реестр моделей-детекторов видео и параметры пайплайна.
+# Детекторы одного типа взаимозаменяемы: чтобы добавить модель, достаточно
+# добавить запись в detectors (код менять не нужно).
+#
+# Область применимости (scope): система рассчитана на ЛИЦЕВЫЕ подделки —
+# face swap и face reenactment (в т.ч. липсинк/говор.головы, сделанные на том же
+# лице). Это самые распространённые face-видеофейки. Полностью синтетические
+# лица (диффузия), «дешёвые фейки» (перекодирование/ускорение) и аудио-подделки
+# вне области применимости видеодетектора (см. docs/research/video/REPORT.md §8).
+
+sampling:
+  frames_per_video: 24        # сколько кадров анализировать на видео
+  strategy: uniform           # uniform | fps_interval
+  max_faces_per_frame: 1      # сколько лиц брать с кадра (главное = самое крупное)
+
+face:
+  detector: mtcnn             # mtcnn (точнее) | haar (без доп. зависимостей)
+  margin: 0.2                 # расширение бокса лица в долях
+
+fusion:
+  method: soft_voting         # soft_voting | stacking | hard_voting
+  threshold: 0.5              # порог вероятности фальсификации
+  # Веса для взвешенного soft-voting. В голосовании участвуют только модели с
+  # реальным сигналом на кросс-сплитной проверке (ROC-AUC заметно выше 0.5);
+  # веса пропорциональны вкладу и подобраны на validation-сплите без утечки.
+  # Модели слабее 85 % или без сигнала в реестр не включаются.
+  # Не указанные активные модели получают вес 1.0.
+  weights:
+    own_effnet_ffpp: 0.6
+    own_effnet_b0_ffc: 0.3
+    hf_celebd_vit: 0.1
+  # Для method: stacking — путь к обученной мета-модели (см. scripts/video/train_meta.py).
+  stacking_model: ""
+
+detectors:
+  # ---- Готовая модель из интернета (HuggingFace, ViT) ----
+  # Единственная готовая open-source модель с реальным сигналом на нашей
+  # face-swap-выборке: обучена на Celeb-DF (face swap). Остальные доступные на HF
+  # «deepfake»-модели (dima806/*, Organika/sdxl, Smogy/*, Wvolf/* и т.п.) обучены
+  # на ИИ-генерации картинок (Midjourney/SD) и на кропах лиц дают AUC ~0.40–0.55,
+  # т.е. шум — в реестр не включены.
+  - id: hf_celebd_vit
+    name: "ViT deepfake (Celeb-DF)"
+    type: hf_classifier
+    dataset: "Celeb-DF"
+    enabled: true
+    params:
+      model_id: fabar1/vit-detection-celebdf-deepfake
+      image_size: 224
+      fake_labels: ["fake", "deepfake", "ai", "spoof", "manipulated", "artificial"]
+      real_labels: ["real", "original", "authentic", "genuine", "natural"]
+
+  # ---- Свои модели (обучены на РАЗНЫХ датасетах, формат timm .pth) ----
+  # Обучены (EfficientNet) на датасетах лицевых подмен; веса лежат в data/video/weights/.
+  # В ансамбле голосуют вместе с готовой HF-моделью выше.
+
+  # Своя модель №2: обучена на объединённом наборе FF++ & Celeb-DF
+  # (face swap/reenactment). Заменила слабую Celeb-DF-модель (была Acc ≈ 0.70).
+  - id: own_effnet_b0_ffc
+    name: "EfficientNet-B0 (FF++ & Celeb-DF, своя)"
+    type: timm_classifier
+    dataset: "FaceForensics++ & Celeb-DF"
+    enabled: true
+    params:
+      arch: efficientnet_b0
+      weights_path: data/video/weights/effnet_b0_ffc_fake.pth
+      image_size: 128
+      fake_index: 0           # индекс класса "fake" в выходе модели
+
+  - id: own_effnet_ffpp
+    name: "EfficientNet-B4 (FF++, своя)"
+    type: timm_classifier
+    dataset: "FaceForensics++"
+    enabled: true
+    params:
+      arch: efficientnet_b4
+      weights_path: data/video/weights/effnet_b4_ffpp_fake.pth
+      image_size: 224
+      fake_index: 0

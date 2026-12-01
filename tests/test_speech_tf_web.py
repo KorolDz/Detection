@@ -40,7 +40,7 @@ def test_web_upload_uses_saved_tf_model_and_one_second_gate(monkeypatch, speech_
     monkeypatch.setattr(storage, "list_results", lambda: [])
     monkeypatch.setattr(storage, "save_result", save_result)
     uploaded = BytesIO(b"fixture audio")
-    uploaded.name = "voice.wav"
+    uploaded.name = "voice.WAV"
     monkeypatch.setattr("streamlit.file_uploader", lambda *args, **kwargs: uploaded)
 
     app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=15)
@@ -57,7 +57,7 @@ def test_web_upload_uses_saved_tf_model_and_one_second_gate(monkeypatch, speech_
     result, = saved
     assert result["mode"] == "speech_tf" and result["model_id"] == "mlp"
     assert result["model_version"] == "v2"
-    assert result["file_name"] == "voice.wav" and result["schema_version"] == 1
+    assert result["file_name"] == uploaded.name and result["schema_version"] == 1
     assert result["sha256"] == hashlib.sha256(uploaded.getvalue()).hexdigest()
     assert result["duration_seconds"] == 3.0
     assert result["threshold"] == threshold and result["probability"] is None
@@ -106,7 +106,7 @@ def test_web_music_selection_device_and_upload_identity(monkeypatch):
     monkeypatch.setattr("streamlit.file_uploader", uploader)
     app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=15).run()
     assert app.radio[0].value == "Речь"
-    assert "flac" in upload_types[-1]
+    assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
     app.radio[0].set_value("Музыка").run()
     assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
     app.button[0].click().run()
@@ -131,5 +131,7 @@ def test_web_music_selection_device_and_upload_identity(monkeypatch):
     assert app.warning[0].value == "Допустимые форматы — WAV, MP3, MP4, AVI, MOV."
     assert not app.metric and len(calls) == 2
     app.radio[0].set_value("Речь").run()
-    assert "flac" in upload_types[-1]
-    assert not app.button[0].proto.disabled and not app.warning and not app.metric
+    assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
+    assert app.button[0].proto.disabled
+    assert app.warning[0].value == "Допустимые форматы — WAV, MP3, MP4, AVI, MOV."
+    assert not app.metric and len(calls) == 2

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "media-verify-audio"
 version = "0.1.0"
-description = "Local synthetic speech detection with XLS-R and Keras MLP"
+description = "Local speech, music, and face deepfake detection"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "numpy>=1.26,<3",
@@ -28,6 +28,16 @@ dependencies = [
 test = ["pytest>=8,<10"]
 speech-tf = ["tensorflow==2.21.0"]
 music-tf = ["tensorflow==2.21.0"]
+video = [
+  "tensorflow==2.21.0",
+  "torchvision==0.20.1",
+  "opencv-python>=4.9,<5",
+  "PyYAML>=6,<7",
+  "mtcnn==1.0.0",
+  "timm>=1,<2",
+  "transformers==4.57.6",
+  "joblib>=1.4.2,<2",
+]
 
 [project.scripts]
 media-verify = "media_verify.cli:main"

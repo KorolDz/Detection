@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from media_verify.media import MediaError, decode_media
+from media_verify.media import MediaError, NoAudioTrack, decode_media
 from media_verify.pipeline import analyze_file, combine_with_video_result
 
 
@@ -39,7 +39,7 @@ class PipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "silent.mp4"
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=1:d=1", "-c:v", "mpeg4", str(path)], check=True)
-            with self.assertRaisesRegex(MediaError, "нет звуковой дорожки"):
+            with self.assertRaisesRegex(NoAudioTrack, "нет звуковой дорожки"):
                 decode_media(path)
 
     def test_fusion_keeps_modalities_separate(self):

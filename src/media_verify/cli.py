@@ -8,13 +8,14 @@ from .config import (
     MUSIC_TF_ACTIVE_REPORTS, MUSIC_TF_ACTIVE_ROOT, MUSIC_TF_ACTIVE_SOURCE, PROJECT_ROOT,
     SPEECH_TF_ACTIVE_REPORTS, SPEECH_TF_ACTIVE_ROOT, SPEECH_TF_ACTIVE_VERSION,
 )
-from .pipeline import analyze_file
+from .pipeline import analyze_file, validate_speech_input
 from .speech_localization import localize_speech
 from .storage import list_results, save_result
 
 
 def run_experiment(args):
     if args.command == "analyze-speech-tf":
+        validate_speech_input(args.file)
         from .speech_tf import analyze_file as analyze_keras
 
         result = analyze_keras(args.file, args.root, device=args.device)
@@ -53,11 +54,11 @@ def run_experiment(args):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="media-verify", description="Локальная проверка речи и музыки")
+    parser = argparse.ArgumentParser(prog="media-verify", description="Локальная проверка речи, музыки и видео")
     commands = parser.add_subparsers(dest="command", required=True)
     analyze = commands.add_parser("analyze", help="Проверить файл и сформировать веб-отчёт")
     analyze.add_argument("file", type=Path)
-    analyze.add_argument("--mode", choices=("speech_tf", "music_tf"), default="speech_tf")
+    analyze.add_argument("--mode", choices=("speech_tf", "music_tf", "video"), default="speech_tf")
     analyze.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     analyze.add_argument("--save", action="store_true", help="Сохранить результат в SQLite")
 

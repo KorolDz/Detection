@@ -1,6 +1,6 @@
 # Detection
 
-Локальная проверка речи и музыки в аудио и видео. В режиме речи XLS-R-300M извлекает признаки, а MLP на TensorFlow оценивает синтез. Требуется хотя бы одна секунда речи по Silero VAD в одном окне. Режим музыки проверяет полную генерацию трека и требует хотя бы одно пригодное 12-секундное окно.
+Локальная проверка речи, музыки и лицевых подмен в видео. В режиме речи XLS-R-300M извлекает признаки, а MLP на TensorFlow оценивает синтез. Требуется хотя бы одна секунда речи по Silero VAD в одном окне. Режим музыки проверяет полную генерацию трека и требует хотя бы одно пригодное 12-секундное окно. Режим видео проверяет кадры ансамблем ViT и двух EfficientNet и одновременно анализирует речь на первой звуковой дорожке.
 
 ## Установка
 
@@ -21,15 +21,19 @@ ffprobe -version
 git clone https://github.com/KorolDz/Detection.git
 Set-Location Detection
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch==2.5.1+cu121 torchaudio==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121
-.\.venv\Scripts\python.exe -m pip install -e ".[speech-tf,music-tf]"
+.\.venv\Scripts\python.exe -m pip install torch==2.5.1+cu121 torchaudio==2.5.1+cu121 torchvision==0.20.1+cu121 --index-url https://download.pytorch.org/whl/cu121
+.\.venv\Scripts\python.exe -m pip install -e ".[speech-tf,music-tf,video]"
 ```
 
-Для режима речи один раз скачайте энкодер XLS‑R‑300M размером 1,26 ГБ с сервера PyTorch. Команда сохраняет его в `data/speech-tf-v2/encoder/` и сверяет SHA‑256 с [provenance.json](data/speech-tf-v2/encoder/provenance.json). [Лицензия энкодера](data/speech-tf-v2/encoder/LICENSE)
+Установите веса для речи и видео одной командой из корня проекта.
 
 ```powershell
-.\.venv\Scripts\python.exe -c "from media_verify.config import SPEECH_TF_ACTIVE_ROOT; from media_verify.speech_tf import acquire_encoder; print(acquire_encoder(SPEECH_TF_ACTIVE_ROOT))"
+.\.venv\Scripts\python.exe -m scripts.download_weights
 ```
+
+Скрипт загружает **XLS‑R‑300M** (1,26 ГБ) с сервера PyTorch и **ViT** с Hugging Face. Два чекпойнта **EfficientNet** входят в репозиторий и появляются в `data/video/weights/` при клонировании. Установщик сверяет их контрольные суммы.
+
+При повторном запуске скрипт использует локальный кэш ViT и проверяет контрольные суммы XLS‑R и EfficientNet. [Происхождение XLS‑R](data/speech-tf-v2/encoder/provenance.json) · [Лицензия XLS‑R](data/speech-tf-v2/encoder/LICENSE) · [Реестр видеомоделей](config/models.yaml)
 
 Установите указанные сборки PyTorch и Torchaudio и для запуска на CPU. Речевой комплект сверяет эти версии при загрузке. Веса классификаторов Keras и пороги входят в репозиторий. Для анализа музыки достаточно музыкального комплекта. Датасеты понадобятся для повторного обучения и пакетной оценки.
 
@@ -39,9 +43,12 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 .\.venv\Scripts\python.exe -m media_verify.cli analyze-speech-tf "D:\media\voice.wav" --device cpu
 .\.venv\Scripts\python.exe -m media_verify.cli analyze-music-tf "D:\media\song.wav" --device cpu
+.\.venv\Scripts\media-verify.exe analyze "D:\media\clip.mp4" --mode video --device cpu --save
 ```
 
-В Streamlit выберите «Речь» или «Музыка». Поддерживаются WAV, MP3, MP4, AVI и MOV. У видео анализируется первая звуковая дорожка. Веб-интерфейс сохраняет историю в SQLite и экспортирует JSON. Речевой режим показывает подозрительные фрагменты с таймкодами, музыкальный — оценки окон.
+В Streamlit выберите «Речь», «Музыка» или «Видео». Для проверки речи в Streamlit и CLI поддерживаются WAV, MP3, MP4, AVI и MOV. У видео проверяется первая звуковая дорожка. Речевой отчёт показывает подозрительные фрагменты с таймкодами, музыкальный — оценки окон. Режим «Видео» принимает MP4, AVI и MOV и показывает общий вердикт, выводы по изображению и звуку и до двух кадров с таймкодами. Для файла без звуковой дорожки вердикт определяет видеомодель. Видеомодель рассчитана на лицевые подмены и лицевые манипуляции. Если лица не найдены или все видеодетекторы недоступны, визуальный вывод будет неоднозначным.
+
+Streamlit сохраняет одну запись о проверке в SQLite и экспортирует JSON. CLI выводит тот же отчёт в stdout и сохраняет запись по `--save`. Видеооценка находится в `video.probability`, речевой логит — в `audio.raw_score`. Кадры отчёта сохраняются локально в `data/video/evidence/`, их пути в JSON указаны относительно корня проекта. Параметр `--device` в видеорежиме управляет речевой веткой, а видеомодели работают на CPU.
 
 CLI по умолчанию использует `--device auto`, который выбирает доступное GPU-окружение или CPU. Для речи `--device cuda` запускает XLS‑R через PyTorch на совместимой NVIDIA GPU. Классификатор Keras в речевом режиме работает на CPU.
 
@@ -52,7 +59,7 @@ docker --context desktop-linux build -f Dockerfile.music-gpu -t detection-music-
 .\.venv\Scripts\python.exe -m media_verify.cli analyze-music-tf "D:\media\song.wav" --device cuda
 ```
 
-[Результаты обеих моделей](MODEL_RESULTS.md)
+[Результаты аудиомоделей](MODEL_RESULTS.md) · [Обучение и оценка видеомоделей](scripts/video/README.md)
 
 ## Подготовка, обучение и проверка
 

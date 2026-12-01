@@ -26,5 +26,7 @@ MUSIC_WIDEBAND_RATE = 44_100
 MUSIC_DATA_LIMITS = (3000, 450, 450)
 SPEECH_SAMPLES = 64_600
 MUSIC_SECONDS = 120
-SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".webm", ".mp4", ".avi", ".mov"}
+VIDEO_EXTENSIONS = (".mp4", ".avi", ".mov")
+ANALYSIS_INPUT_EXTENSIONS = (".wav", ".mp3", *VIDEO_EXTENSIONS)
+SUPPORTED_EXTENSIONS = {*ANALYSIS_INPUT_EXTENSIONS, ".flac", ".ogg", ".opus", ".m4a", ".aac", ".webm"}
 

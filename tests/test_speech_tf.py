@@ -142,7 +142,7 @@ def test_keras_restore_and_reject_incompatible_metadata(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("explicit_root", [False, True])
 def test_cli_uses_active_or_explicit_tensorflow_root(tmp_path, monkeypatch, capsys, explicit_root):
-    path = tmp_path / "voice.mp4"
+    path = tmp_path / "voice.MP4"
     args = ["media-verify", "analyze-speech-tf", str(path)]
     if explicit_root:
         args += ["--root", str(tmp_path)]
@@ -152,9 +152,24 @@ def test_cli_uses_active_or_explicit_tensorflow_root(tmp_path, monkeypatch, caps
     })
     cli.main()
     result = json.loads(capsys.readouterr().out)
-    assert (result["file"], result["root"]) == ("voice.mp4", tmp_path.name if explicit_root else "speech-tf-v2")
+    assert (result["file"], result["root"]) == (path.name, tmp_path.name if explicit_root else "speech-tf-v2")
     assert result.get("model_version") == (None if explicit_root else "v2")
     assert result["speech_localization"]["status"] == "insufficient_speech"
+
+
+@pytest.mark.parametrize("command", ["analyze", "analyze-speech-tf"])
+@pytest.mark.parametrize("filename", ["voice.flac", "voice.m4a", "voice.webm", "voice"])
+def test_speech_cli_rejects_unsupported_extensions(tmp_path, monkeypatch, capsys, command, filename):
+    path = tmp_path / filename
+    path.touch()
+    monkeypatch.setattr(sys, "argv", ["media-verify", command, str(path)])
+    monkeypatch.setattr(speech_tf, "analyze_file", lambda *_args, **_kwargs: pytest.fail("Запущена речевая модель"))
+
+    with pytest.raises(SystemExit) as failure:
+        cli.main()
+
+    assert failure.value.code == 2
+    assert "только WAV, MP3, MP4, AVI, MOV" in capsys.readouterr().err
 
 
 def test_train_cli_uses_v2_cohorts_from_manifest(tmp_path, monkeypatch, capsys):
