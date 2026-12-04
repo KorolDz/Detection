@@ -21,11 +21,9 @@ def encoder_destination(root, payload):
 def test_install_all_weights_and_reuse_without_network(tmp_path, monkeypatch):
     speech_root = tmp_path / "data" / "speech"
     url, encoder = encoder_destination(speech_root, b"xlsr")
-    files = {"b0.pth": b"small", "b4.pth": b"large"}
-    local_weights = tmp_path / "data/video/weights"
-    local_weights.mkdir(parents=True)
-    for name, payload in files.items():
-        (local_weights / name).write_bytes(payload)
+    checkpoint = tmp_path / installer.B4_PATH
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_bytes(b"video weights")
     cache = tmp_path / "hf-cache"
     requests = []
 
@@ -49,9 +47,8 @@ def test_install_all_weights_and_reuse_without_network(tmp_path, monkeypatch):
 
     monkeypatch.setattr(installer, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(installer, "SPEECH_TF_ACTIVE_ROOT", speech_root)
-    monkeypatch.setattr(installer, "VIDEO_WEIGHTS", {
-        name: (len(data), sha256(data).hexdigest()) for name, data in files.items()
-    })
+    monkeypatch.setattr(installer, "B4_SIZE", len(b"video weights"))
+    monkeypatch.setattr(installer, "B4_SHA256", sha256(b"video weights").hexdigest())
     monkeypatch.setattr(installer, "download", download_xlsr)
     monkeypatch.setattr(download_models, "HF_CACHE_DIR", cache)
     monkeypatch.setattr(huggingface_hub, "try_to_load_from_cache", from_cache)
@@ -59,7 +56,7 @@ def test_install_all_weights_and_reuse_without_network(tmp_path, monkeypatch):
 
     assert installer.main([]) == 0
     assert encoder.read_bytes() == b"xlsr"
-    assert all((local_weights / name).read_bytes() == data for name, data in files.items())
+    assert checkpoint.read_bytes() == b"video weights"
     assert installer.main([]) == 0
     assert requests == ["xlsr", "vit"]
 
@@ -79,18 +76,18 @@ def test_bad_encoder_download_preserves_existing_weight(tmp_path, monkeypatch):
 @pytest.mark.parametrize("existing_payload", [None, b"bad"])
 def test_missing_or_damaged_git_weight_reports_error(tmp_path, monkeypatch, capsys, existing_payload):
     prepared = []
-    path = "data/video/weights/b0.pth"
+    target = tmp_path / installer.B4_PATH
     if existing_payload is not None:
-        target = tmp_path / path
         target.parent.mkdir(parents=True)
         target.write_bytes(existing_payload)
     monkeypatch.setattr(installer, "PROJECT_ROOT", tmp_path)
-    monkeypatch.setattr(installer, "VIDEO_WEIGHTS", {"b0.pth": (3, sha256(b"new").hexdigest())})
+    monkeypatch.setattr(installer, "B4_SIZE", len(b"new"))
+    monkeypatch.setattr(installer, "B4_SHA256", sha256(b"new").hexdigest())
     monkeypatch.setattr(installer, "install_xlsr", lambda _root: prepared.append("xlsr"))
     monkeypatch.setattr(installer, "install_vit", lambda: prepared.append("vit"))
 
     assert installer.main([]) == 1
     assert prepared == ["xlsr", "vit"]
-    assert f"git restore -- {path}" in capsys.readouterr().err
+    assert f"git restore -- {installer.B4_PATH.as_posix()}" in capsys.readouterr().err
     if existing_payload is not None:
         assert target.read_bytes() == existing_payload

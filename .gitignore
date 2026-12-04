@@ -55,12 +55,11 @@ __pycache__/
 !/data/music-tf-v4/bundle/model.keras
 !/data/music-tf-v4/bundle/selection.json
 
-# Два чекпойнта штатного видеоансамбля
+# Чекпойнт EfficientNet-B4 для видеоансамбля
 !/data/video/
 /data/video/*
 !/data/video/weights/
 /data/video/weights/*
-!/data/video/weights/effnet_b0_ffc_fake.pth
 !/data/video/weights/effnet_b4_ffpp_fake.pth
 
 # Локальные тесты скачивания и исторические прогоны речевой v1

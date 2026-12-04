@@ -20,15 +20,11 @@ face:
 fusion:
   method: soft_voting         # soft_voting | stacking | hard_voting
   threshold: 0.5              # порог вероятности фальсификации
-  # Веса для взвешенного soft-voting. В голосовании участвуют только модели с
-  # реальным сигналом на кросс-сплитной проверке (ROC-AUC заметно выше 0.5);
-  # веса пропорциональны вкладу и подобраны на validation-сплите без утечки.
-  # Модели слабее 85 % или без сигнала в реестр не включаются.
-  # Не указанные активные модели получают вес 1.0.
+  # Конфигурация совместного сравнения от 3 декабря 2026 года.
+  # Взвешенное среднее по B4 и ViT с отношением весов 6:1.
   weights:
-    own_effnet_ffpp: 0.6
-    own_effnet_b0_ffc: 0.3
-    hf_celebd_vit: 0.1
+    own_effnet_ffpp: 6.0
+    hf_celebd_vit: 1.0
   # Для method: stacking — путь к обученной мета-модели (см. scripts/video/train_meta.py).
   stacking_model: ""
 
@@ -50,23 +46,7 @@ detectors:
       fake_labels: ["fake", "deepfake", "ai", "spoof", "manipulated", "artificial"]
       real_labels: ["real", "original", "authentic", "genuine", "natural"]
 
-  # ---- Свои модели (обучены на РАЗНЫХ датасетах, формат timm .pth) ----
-  # Обучены (EfficientNet) на датасетах лицевых подмен; веса лежат в data/video/weights/.
-  # В ансамбле голосуют вместе с готовой HF-моделью выше.
-
-  # Своя модель №2: обучена на объединённом наборе FF++ & Celeb-DF
-  # (face swap/reenactment). Заменила слабую Celeb-DF-модель (была Acc ≈ 0.70).
-  - id: own_effnet_b0_ffc
-    name: "EfficientNet-B0 (FF++ & Celeb-DF, своя)"
-    type: timm_classifier
-    dataset: "FaceForensics++ & Celeb-DF"
-    enabled: true
-    params:
-      arch: efficientnet_b0
-      weights_path: data/video/weights/effnet_b0_ffc_fake.pth
-      image_size: 128
-      fake_index: 0           # индекс класса "fake" в выходе модели
-
+  # ---- Свой EfficientNet-B4, обученный на FaceForensics++ ----
   - id: own_effnet_ffpp
     name: "EfficientNet-B4 (FF++, своя)"
     type: timm_classifier

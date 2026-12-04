@@ -1,4 +1,4 @@
-"""Установить веса XLS‑R‑300M, ViT и двух EfficientNet для Detection."""
+"""Подготовить веса XLS‑R‑300M, ViT и EfficientNet‑B4 для Detection."""
 
 import argparse
 import json
@@ -13,10 +13,9 @@ from media_verify.custom_sources import download
 from media_verify.pipeline import file_sha256
 from scripts.video import download_models
 
-VIDEO_WEIGHTS = {
-    "effnet_b0_ffc_fake.pth": (16_333_993, "4f0fd55577db5a8d24ebdeab2be4b5dee102866abd2f6232d466a9325da30ae8"),
-    "effnet_b4_ffpp_fake.pth": (70_966_043, "1fbcf4f7ff9ef167ae23d5dca022194f439cd477f16d90bff07ec59f9d5f36b3"),
-}
+B4_PATH = Path("data/video/weights/effnet_b4_ffpp_fake.pth")
+B4_SIZE = 70_966_043
+B4_SHA256 = "1fbcf4f7ff9ef167ae23d5dca022194f439cd477f16d90bff07ec59f9d5f36b3"
 
 
 def matches(path: Path, size: int, sha256: str) -> bool:
@@ -43,11 +42,10 @@ def install_xlsr(root: Path) -> None:
 
 
 def verify_efficientnet(root: Path) -> None:
-    for name, (size, sha256) in VIDEO_WEIGHTS.items():
-        path = f"data/video/weights/{name}"
-        if not matches(root / path, size, sha256):
-            raise ValueError(f"Файл {path} отсутствует или повреждён. Восстановите его командой git restore -- {path}")
-        print(f"Проверены веса из Git: {name}")
+    if not matches(root / B4_PATH, B4_SIZE, B4_SHA256):
+        path = B4_PATH.as_posix()
+        raise ValueError(f"Файл {path} отсутствует или повреждён. Восстановите его командой git restore -- {path}")
+    print(f"Проверены веса из Git: {B4_PATH.name}")
 
 
 def install_vit() -> None:
