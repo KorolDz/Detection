@@ -8,6 +8,7 @@ import pytest
 from filelock import FileLock
 
 from media_verify import cli, speech_tf, speech_tf_evaluation as evaluation
+from media_verify import speech_tf_training as training
 from media_verify.speech_tf_data import freeze_rows, read_samples, rows
 from media_verify.speech_tf_evaluation import diagnostic_sample, summarize_scores
 from media_verify.speech_tf_training import fit_threshold, training_variants
@@ -24,6 +25,22 @@ def _candidate(identity, partition, *, label="real", language="ru", corpus="data
 
 def _score(language, label, value):
     return {"source": {"language": language, "label": label}, "raw_score": value}
+
+
+def test_feature_cache_reuses_saved_compatible_identity(tmp_path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(training, "extraction_device", lambda requested: requested)
+    monkeypatch.setattr(training, "extraction_identity", lambda sha, device: {"encoder": sha, "device": device})
+    current = training.FeatureCache(tmp_path, manifest, "cpu", sha="encoder")
+    previous = {**current.identity, "cache_code_sha256": training.PREVIOUS_CACHE_CODE_SHA256,
+                "augmentation_code_sha256": {**current.identity["augmentation_code_sha256"],
+                                             "custom_augmentation.py": training.PREVIOUS_AUGMENTATION_SHA256}}
+    training.write_json(tmp_path / "bundle/selection.json", {"feature_cache_identity": previous})
+    reused = training.FeatureCache(tmp_path, manifest, "cpu", sha="encoder")
+    assert reused.identity == previous
+    assert reused.directory.name == training.identity_hash(previous)
+    assert training.FeatureCache(tmp_path, manifest, "cpu", sha="other").identity != previous
 
 
 def test_protocol_excludes_known_leakage_and_conflicting_labels():

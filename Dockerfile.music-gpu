@@ -1,9 +1,0 @@
-FROM python:3.12-slim-bookworm
-ENV PYTHONPATH=/app/src PYTHONUTF8=1 TF_CPP_MIN_LOG_LEVEL=2 TF_FORCE_GPU_ALLOW_GROWTH=true MEDIA_VERIFY_MUSIC_CONTAINER=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir 'tensorflow[and-cuda]==2.21.0' 'scipy<2' 'filelock<4' 'pandas<3' 'pyarrow<27'
-RUN python -c "import glob,site; print(':'.join(sorted(glob.glob(site.getsitepackages()[0]+'/nvidia/*/lib'))))" > /cuda-libs
-WORKDIR /app
-COPY src /app/src
-# expose CUDA wheels to the dynamic linker while preserving the host driver mount
-ENTRYPOINT ["/bin/sh", "-c", "export LD_LIBRARY_PATH=$(cat /cuda-libs):${LD_LIBRARY_PATH:-/usr/local/nvidia/lib64}; export PATH=/usr/local/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin:$PATH; exec python -m media_verify.cli \"$@\"", "music-tf"]

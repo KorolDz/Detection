@@ -17,6 +17,9 @@ from .speech_tf_data import DATA, SEED, load_manifest, read_samples, rows
 LANGUAGES = ("ru", "en")
 TARGET_FPR = .05
 LEGACY_CACHE_CODE_SHA256 = "faf9d51228bb01222e69e3ebcc8488904aa2fb7c9ddfbaf45ab56ebda08d6ec5"
+PREVIOUS_CACHE_CODE_SHA256 = "70dc0edacb80880754189da3fedfd881c6450f0194ed565cbb3e6e98beca5b21"
+PREVIOUS_AUGMENTATION_SHA256 = "e87d8c0a22bf7dc079cc84b6e60793a5b1f2c4f280ba86e1a0f4ef4fc6ac1968"
+COMPATIBLE_AUGMENTATION_SHA256 = "c5d3b41227a541c92341a392e1b7273baa3213de50e325e84abca51bd72270b8"
 
 
 def fit_threshold(scored, cohorts=None):
@@ -70,11 +73,20 @@ class FeatureCache:
                          "augmentation_code_sha256": {name: digest_file(Path(__file__).with_name(name))
                              for name in ("speech_benchmark.py", "custom_augmentation.py")}}
         self.directory = root / "features" / identity_hash(self.identity)
-        # Removing the second classifier preserves the feature and augmentation contract.
-        legacy = {**self.identity, "cache_code_sha256": LEGACY_CACHE_CODE_SHA256}
-        legacy_path = root / "features" / identity_hash(legacy)
-        if legacy_path.is_dir():
-            self.identity, self.directory = legacy, legacy_path
+        augmentation = self.identity["augmentation_code_sha256"]
+        if augmentation["custom_augmentation.py"] == COMPATIBLE_AUGMENTATION_SHA256:
+            # The speech codecs, perturbations and feature extraction were unchanged.
+            previous = {**augmentation, "custom_augmentation.py": PREVIOUS_AUGMENTATION_SHA256}
+            candidates = [{**self.identity, "cache_code_sha256": revision, "augmentation_code_sha256": previous}
+                          for revision in (PREVIOUS_CACHE_CODE_SHA256, LEGACY_CACHE_CODE_SHA256)]
+            settings = root / "bundle/selection.json"
+            saved_identity = (json.loads(settings.read_text(encoding="utf-8")).get("feature_cache_identity")
+                              if settings.is_file() else None)
+            for candidate in candidates:
+                path = root / "features" / identity_hash(candidate)
+                if saved_identity == candidate or (saved_identity is None and path.is_dir()):
+                    self.identity, self.directory = candidate, path
+                    break
 
     def path(self, row, variant="original"):
         key = identity_hash([row["id"], variant])

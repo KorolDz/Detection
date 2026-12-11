@@ -5,7 +5,7 @@ from pathlib import Path
 from filelock import FileLock
 
 from .config import (
-    MUSIC_TF_ACTIVE_REPORTS, MUSIC_TF_ACTIVE_ROOT, MUSIC_TF_ACTIVE_SOURCE, PROJECT_ROOT,
+    PROJECT_ROOT,
     SPEECH_TF_ACTIVE_REPORTS, SPEECH_TF_ACTIVE_ROOT, SPEECH_TF_ACTIVE_VERSION,
 )
 from .pipeline import analyze_file, validate_speech_input
@@ -54,11 +54,11 @@ def run_experiment(args):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="media-verify", description="Локальная проверка речи, музыки и видео")
+    parser = argparse.ArgumentParser(prog="media-verify", description="Локальная проверка речи и видео")
     commands = parser.add_subparsers(dest="command", required=True)
     analyze = commands.add_parser("analyze", help="Проверить файл и сформировать веб-отчёт")
     analyze.add_argument("file", type=Path)
-    analyze.add_argument("--mode", choices=("speech_tf", "music_tf", "video"), default="speech_tf")
+    analyze.add_argument("--mode", choices=("speech_tf", "video"), default="speech_tf")
     analyze.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     analyze.add_argument("--save", action="store_true", help="Сохранить результат в SQLite")
 
@@ -86,21 +86,6 @@ def main() -> None:
             command.add_argument("file", type=Path)
         if name == "evaluate-speech-tf":
             command.add_argument("--output", type=Path, default=SPEECH_TF_ACTIVE_REPORTS)
-    for name in ("prepare-music-tf", "train-music-tf", "evaluate-music-tf", "analyze-music-tf"):
-        command = commands.add_parser(name)
-        command.add_argument("--root", type=Path, default=MUSIC_TF_ACTIVE_ROOT)
-        command.add_argument("--device", choices=("auto", "cuda", "cpu"),
-                             default="auto" if name == "analyze-music-tf" else "cuda")
-        command.add_argument("--source", type=Path, default=MUSIC_TF_ACTIVE_SOURCE)
-        if name == "analyze-music-tf":
-            command.add_argument("file", type=Path)
-        if name == "evaluate-music-tf":
-            command.add_argument("--output", type=Path, default=MUSIC_TF_ACTIVE_REPORTS)
-            command.add_argument("--stress-per-class", type=int, default=24)
-            command.add_argument("--external", action="store_true")
-            command.add_argument("--downloads", type=Path, default=Path("D:/Downloads"))
-            command.add_argument("--fma", type=Path, default=PROJECT_ROOT.parent)
-    commands.add_parser("check-music-gpu", help="Проверить свёртку и градиент TensorFlow на GPU")
     commands.add_parser("history", help="Показать историю анализов")
     args = parser.parse_args()
 
@@ -122,49 +107,11 @@ def main() -> None:
             dfbench = PROJECT_ROOT / "data/sources/dfbench-speech25"
             sources = [source for source in local_sources(args.downloads, dfbench) if source["id"] != "dfbench"]
             result = {"manifest": str(prepare_external(args.downloads, dfbench, args.output, sources=sources))}
-        elif args.command == "check-music-gpu":
-            from .music_tf import probe_gpu
-            from .music_tf_runtime import container, windows_host
-
-            result = container(["check-music-gpu"], timeout=60) if windows_host() else probe_gpu()
-        elif args.command.endswith("-music-tf"):
-            result = run_music_experiment(args)
         else:
             result = run_experiment(args)
     except (ValueError, OSError) as exc:
         parser.exit(2, f"Ошибка: {exc}\n")
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-
-
-def run_music_experiment(args):
-    from .music_tf_runtime import analyze, run_gpu_job, windows_host
-
-    if args.command == "analyze-music-tf":
-        return analyze(args.file, args.root, args.device)
-    if (args.command == "prepare-music-tf" and args.root.resolve() == MUSIC_TF_ACTIVE_ROOT
-            and args.source.resolve() == MUSIC_TF_ACTIVE_SOURCE):
-        from .music_tf import read_json
-
-        protocol = args.root / "prepared.json"
-        if not protocol.is_file() or any(not (args.root / row["features"]).is_file()
-                                        for row in read_json(protocol)["recordings"] if "features" in row):
-            raise ValueError("Для подготовки выборок v4 запустите python -m scripts.prepare_music_round4 из корня проекта.")
-    if windows_host() and args.device == "cuda":
-        return run_gpu_job(args.command, args.root, args.source,
-                           getattr(args, "output", None), getattr(args, "downloads", None),
-                           getattr(args, "fma", None), getattr(args, "stress_per_class", 0), getattr(args, "external", False))
-    if args.command == "prepare-music-tf":
-        from .music_tf_training import prepare
-
-        return prepare(args.root, args.source)
-    if args.command == "train-music-tf":
-        from .music_tf_training import train
-
-        return train(args.root, args.source, args.device)
-    from .music_tf_evaluation import evaluate
-
-    return evaluate(args.root, args.source, args.output, args.device, args.stress_per_class,
-                    args.downloads if args.external else None, args.fma)
 
 
 if __name__ == "__main__":

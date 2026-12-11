@@ -24,8 +24,7 @@ from media_verify.speech_models import digest_file, write_json
 from media_verify.speech_protocol import text_identity
 from media_verify.speech_tf import save_array
 from media_verify.speech_tf_data import DATA, SEED, load_manifest, rows
-from scripts.download_music_tests import valid
-from scripts.download_speech_v2 import CODEC, ODSS, XMAD, build_plan
+from scripts.download_speech_v2 import CODEC, ODSS, XMAD, build_plan, valid
 from scripts.evaluate_pyara import decode_wav
 
 V2 = PROJECT_ROOT / "data/speech-tf-v2"

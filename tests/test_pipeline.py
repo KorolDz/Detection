@@ -52,7 +52,7 @@ class PipelineTests(unittest.TestCase):
             combine_with_video_result({"verdict": "no_signs_found"}, [])
 
     def test_removed_modes_return_readable_error(self):
-        for mode in ("custom", "music", "speech_xlsr"):
+        for mode in ("custom", "speech_xlsr", "unknown"):
             with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "speech_tf"):
                 analyze_file("voice.wav", mode)
 

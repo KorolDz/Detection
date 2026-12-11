@@ -1,4 +1,4 @@
-"""Select disjoint speech and music subsets and prepare local model inputs."""
+"""Select disjoint speech subsets and prepare local model inputs."""
 
 import csv
 import hashlib
@@ -15,7 +15,7 @@ import numpy as np
 
 from .config import SAMPLE_RATE
 
-DOMAINS = ("speech_en", "speech_ru", "music")
+DOMAINS = ("speech_en", "speech_ru")
 SPLITS = ("train", "validation", "test")
 LABELS = ("real", "fake")
 DEFAULT_LIMITS = (3000, 450, 450)
@@ -190,7 +190,7 @@ def save_manifest(root: Path, rows: list[Recording], provenance: dict) -> None:
 
 def read_recordings(manifest: Path, *, domains: tuple[str, ...] = DOMAINS) -> list[Recording]:
     with manifest.open(encoding="utf-8-sig", newline="") as handle:
-        rows = [Recording(**row) for row in csv.DictReader(handle)]
+        rows = [Recording(**row) for row in csv.DictReader(handle) if row["domain"] in DOMAINS]
     validate_recordings(rows)
     for domain in domains:
         for split in SPLITS:

@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 from .config import (
-    ANALYSIS_INPUT_EXTENSIONS, MUSIC_TF_ACTIVE_ROOT, SPEECH_TF_ACTIVE_ROOT,
+    ANALYSIS_INPUT_EXTENSIONS, SPEECH_TF_ACTIVE_ROOT,
     SPEECH_TF_ACTIVE_VERSION, VIDEO_EXTENSIONS,
 )
 from .media import NoAudioTrack, has_audio_track
@@ -26,12 +26,8 @@ def analyze_file(path: str | Path, mode: str = "speech_tf", *, device: str = "au
     """Analyze a local file and return the shared web and CLI report."""
     if mode == "video":
         return _analyze_audiovisual(Path(path), device)
-    if mode == "music_tf":
-        from .music_tf_runtime import analyze
-
-        return analyze(Path(path), MUSIC_TF_ACTIVE_ROOT, device)
     if mode != "speech_tf":
-        raise ValueError("Доступны режимы speech_tf (речь), music_tf (музыка) и video (видео)")
+        raise ValueError("Доступны режимы speech_tf (речь) и video (видео)")
     path = Path(path)
     validate_speech_input(path)
     from .speech_tf import analyze_file as analyze_keras

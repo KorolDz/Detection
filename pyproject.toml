@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "media-verify-audio"
 version = "0.1.0"
-description = "Local speech, music, and face deepfake detection"
+description = "Local speech and face deepfake detection"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "numpy>=1.26,<3",
@@ -27,7 +27,6 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
 speech-tf = ["tensorflow==2.21.0"]
-music-tf = ["tensorflow==2.21.0"]
 video = [
   "tensorflow==2.21.0",
   "torchvision==0.20.1",

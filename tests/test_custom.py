@@ -1,5 +1,6 @@
 """Exercise the custom detector, fit/evaluate flow and leakage checks."""
 
+import csv
 import io
 import json
 import tarfile
@@ -13,7 +14,7 @@ import torch
 
 from media_verify.config import SAMPLE_RATE
 from media_verify.custom_augmentation import CODECS, perturb_channels, reencode_audio
-from media_verify.custom_data import SPLITS, Recording, asvspoof_candidates, validate_recordings
+from media_verify.custom_data import SPLITS, Recording, asvspoof_candidates, read_recordings, validate_recordings
 from media_verify.custom_sources import read_ruasd_shard
 
 
@@ -58,6 +59,19 @@ class CustomTests(unittest.TestCase):
             validate_recordings([original, same_speaker])
         with self.assertRaisesRegex(ValueError, "Дубликат"):
             validate_recordings([original, duplicate])
+
+    def test_reads_speech_from_a_historical_mixed_manifest(self):
+        speeches = [Recording(f"{split}-{label}.npy", "speech_en", label, split,
+                              f"actor-{split}", "dataset", f"{split}-{label}")
+                    for split in SPLITS for label in ("real", "fake")]
+        historical = Recording("old.npy", "other", "real", "train", "example", "history", "old")
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.csv"
+            with manifest.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=vars(historical))
+                writer.writeheader()
+                writer.writerows(map(vars, [*speeches, historical]))
+            self.assertEqual(read_recordings(manifest, domains=("speech_en",)), speeches)
 
     def test_asvspoof_keeps_official_splits(self):
         buffer = io.BytesIO()

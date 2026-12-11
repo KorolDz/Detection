@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from media_verify import pipeline, speech_tf, storage
-from media_verify.config import PROJECT_ROOT, SPEECH_TF_ACTIVE_ROOT
+from media_verify.config import PROJECT_ROOT, SPEECH_TF_ACTIVE_ROOT, SPEECH_TF_ACTIVE_VERSION
 from media_verify.media import AudioData
 
 
@@ -80,22 +80,22 @@ def test_web_upload_uses_saved_tf_model_and_one_second_gate(monkeypatch, speech_
         assert app.dataframe[0].value.iloc[0]["Конец, с"] == 3.0
 
 
-def test_web_music_selection_device_and_upload_identity(monkeypatch):
+def test_web_speech_upload_identity_and_video_formats(monkeypatch):
     uploaded = BytesIO(b"first")
-    uploaded.name = "track.WAV"
+    uploaded.name = "voice.WAV"
     current = [uploaded]
     calls = []
     upload_types = []
 
-    def analyze(path, mode, *, device):
+    def analyze(path, mode):
         assert path.suffix == ".wav"
-        calls.append((mode, device))
+        calls.append(mode)
         return {"mode": mode, "status": "ok", "verdict": "suspected_fake", "raw_score": .75,
-                "threshold": .75, "duration_seconds": 12, "source_kind": "audio", "device": device,
+                "threshold": .75, "duration_seconds": 12, "source_kind": "audio",
+                "model_version": SPEECH_TF_ACTIVE_VERSION,
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                 "segments": [{"start_seconds": 0, "end_seconds": 12, "raw_score": .75, "status": "ok"}]}
 
-    monkeypatch.setenv("MEDIA_VERIFY_MUSIC_DEVICE", "cuda")
     monkeypatch.setattr(pipeline, "analyze_file", analyze)
     monkeypatch.setattr(storage, "list_results", lambda: [])
     monkeypatch.setattr(storage, "save_result", lambda result: 12)
@@ -105,17 +105,14 @@ def test_web_music_selection_device_and_upload_identity(monkeypatch):
 
     monkeypatch.setattr("streamlit.file_uploader", uploader)
     app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=15).run()
-    assert app.radio[0].value == "Речь"
-    assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
-    app.radio[0].set_value("Музыка").run()
+    assert app.radio[0].options == ["Речь", "Видео"]
     assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
     app.button[0].click().run()
-    assert not app.exception and not app.error
-    assert calls == [("music_tf", "cuda")]
+    assert not app.exception and not app.error, [item.value for item in app.error]
+    assert calls == ["speech_tf"]
     assert app.session_state["last_result"]["history_id"] == 12
     assert app.metric[0].value == "0.750"
     assert app.get("download_button")
-    assert any("cuda" in item.value for item in app.caption)
     changed = BytesIO(b"second")
     changed.name = uploaded.name
     current[0] = changed
@@ -124,14 +121,14 @@ def test_web_music_selection_device_and_upload_identity(monkeypatch):
     app.button[0].click().run()
     assert app.metric
     unsupported = BytesIO(b"third")
-    unsupported.name = "track.flac"
+    unsupported.name = "voice.flac"
     current[0] = unsupported
     app.run()
     assert app.button[0].proto.disabled
     assert app.warning[0].value == "Допустимые форматы — WAV, MP3, MP4, AVI, MOV."
     assert not app.metric and len(calls) == 2
-    app.radio[0].set_value("Речь").run()
-    assert upload_types[-1] == ["wav", "mp3", "mp4", "avi", "mov"]
+    app.radio[0].set_value("Видео").run()
+    assert upload_types[-1] == ["mp4", "avi", "mov"]
     assert app.button[0].proto.disabled
-    assert app.warning[0].value == "Допустимые форматы — WAV, MP3, MP4, AVI, MOV."
+    assert app.warning[0].value == "Допустимые форматы — MP4, AVI, MOV."
     assert not app.metric and len(calls) == 2

@@ -1,6 +1,5 @@
 """Import the official ASVspoof archive and pinned Hugging Face dataset files."""
 
-import csv
 import hashlib
 import io
 import json
@@ -26,9 +25,6 @@ from .custom_data import (
 ASVSPOOF = "https://datashare.ed.ac.uk/bitstreams/a9f87c35-f055-4015-80e2-2fdff0d46269/download"
 ASVSPOOF_SIZE = 7640952520
 RUASD = "lab260/RuASD"
-HAIM = "mippia/HAIM"
-HAIM_ROOT = "A_full_generation"
-MUSIC_TRAIN_PREFIX = 2 * 1024 * 1024
 THREAD = local()
 
 
@@ -40,28 +36,6 @@ def session() -> requests.Session:
 
 def hub_url(repo: str, revision: str, member: str) -> str:
     return hf_hub_url(repo, member, revision=revision, repo_type="dataset")
-
-
-def remote_bytes(url: str, prefix_size: int | None = None) -> bytes:
-    headers = {"Range": f"bytes=0-{prefix_size - 1}"} if prefix_size else {}
-    for attempt in range(3):
-        try:
-            with session().get(url, headers=headers, stream=bool(prefix_size), timeout=(20, 90)) as response:
-                response.raise_for_status()
-                if prefix_size is None:
-                    return response.content
-                if response.status_code == 206 and not response.headers.get("Content-Range", "").startswith("bytes 0-"):
-                    raise OSError("Получен неверный диапазон аудиофайла")
-                chunks = bytearray()
-                for part in response.iter_content(chunk_size=256 * 1024):
-                    chunks.extend(part[:prefix_size - len(chunks)])
-                    if len(chunks) >= prefix_size:
-                        break
-                return bytes(chunks)
-        except requests.RequestException:
-            if attempt == 2:
-                raise
-            time.sleep(2 ** attempt)
 
 
 def asvspoof_range(start: int, end: int) -> bytes:
@@ -317,53 +291,21 @@ def ruasd_candidates(api: HfApi, revision: str, downloads: Path, limits) -> list
         return [item for part in pool.map(select_label, ("real", "fake")) for item in part]
 
 
-def hub_table(repo: str, revision: str, member: str, delimiter=","):
-    data = remote_bytes(hub_url(repo, revision, member)).decode("utf-8-sig")
-    return csv.DictReader(io.StringIO(data), delimiter=delimiter)
-
-
-def music_group(identifier: str) -> str:
-    return f"haim:{identifier.strip().casefold()}"
-
-
-def haim_candidates(api: HfApi, revision: str) -> list[Candidate]:
-    directory = f"{HAIM_ROOT}/A1_real"
-    tracks = hub_table(HAIM, revision, f"{directory}/original_MTG_Jamendo/autotagging.tsv", delimiter="\t")
-    artists = {row["TRACK_ID"].removeprefix("track_").lstrip("0"): row["ARTIST_ID"] for row in tracks}
-    music = []
-    real_folder = f"{directory}/MTG-Jamendo music subset"
-    for item in api.list_repo_tree(HAIM, real_folder, repo_type="dataset", revision=revision):
-        if not item.path.endswith(".mp3"):
-            continue
-        track_id = Path(item.path).stem.lstrip("0")
-        if artist := artists.get(track_id):
-            music.append(Candidate(item.path, "music", "real", music_group(artist), "HAIM:MTG-Jamendo"))
-    for generator in ("acestep", "lyria-pro3", "musicgen"):
-        folder = f"{HAIM_ROOT}/A2_fake/{generator}"
-        for row in hub_table(HAIM, revision, f"{folder}/metadata.csv"):
-            member = f"{folder}/{row['file_name']}"
-            prompt = " ".join((row.get("payload_prompt") or row.get("prompt") or "").casefold().split())
-            track = row["track_id"]
-            group = f"prompt:{stable_key(prompt)}" if prompt else f"{generator}:{track}"
-            music.append(Candidate(member, "music", "fake", music_group(group), f"HAIM:{generator}"))
-    if not music:
-        raise ValueError("В HAIM не найдено аудио")
-    return music
-
-
 def prepare_custom(output: Path, limits: tuple[int, int, int], asvspoof_zip: Path | None = None,
                    downloads: Path | None = None, domain: str | None = None) -> Path:
     if any(limit < 40 or limit % 2 for limit in limits):
         raise ValueError("Лимиты должны быть чётными и не меньше 40")
+    if domain is not None and domain not in DOMAINS:
+        raise ValueError(f"Неизвестная речевая выборка: {domain}")
     output = output.resolve()
     downloads = downloads or output / "sources"
     api = HfApi()
     requested = (domain,) if domain else DOMAINS
-    source_for_domain = {"speech_en": "ASVspoof2019-LA", "speech_ru": RUASD, "music": HAIM}
+    source_for_domain = {"speech_en": "ASVspoof2019-LA", "speech_ru": RUASD}
     revisions = {"ASVspoof2019-LA": "2019-LA"}
     for name in requested:
         repo = source_for_domain[name]
-        if repo in (RUASD, HAIM):
+        if repo == RUASD:
             revisions[repo] = api.dataset_info(repo).sha
     central = b""
     partial = downloads / "asvspoof2019.zip"
@@ -378,12 +320,6 @@ def prepare_custom(output: Path, limits: tuple[int, int, int], asvspoof_zip: Pat
             if not hasattr(THREAD, "archive"):
                 THREAD.archive = english_archive()
             return THREAD.archive.read(item.member)
-        if item.container is None:
-            url = hub_url(HAIM, revisions[HAIM], item.member)
-            # Training uses short crops. Validation and test keep every selected track whole.
-            if group_split(item.group) == "train":
-                return remote_bytes(url, prefix_size=MUSIC_TRAIN_PREFIX)
-            return remote_bytes(url)
         with item.container.open("rb") as handle:
             handle.seek(item.offset)
             return handle.read(item.size)
@@ -391,8 +327,6 @@ def prepare_custom(output: Path, limits: tuple[int, int, int], asvspoof_zip: Pat
     def select(name: str) -> list[Recording]:
         nonlocal central
         key = f"{name}:{revisions[source_for_domain[name]]}:{limits}:{asvspoof_zip if name == 'speech_en' else ''}"
-        if name == "music":
-            key += f":prefix-{MUSIC_TRAIN_PREFIX}"
         if name == "speech_ru":
             key += ":generator-split"
         index = output / ("selected-" + hashlib.sha256(key.encode()).hexdigest()[:16] + ".json")
@@ -405,10 +339,8 @@ def prepare_custom(output: Path, limits: tuple[int, int, int], asvspoof_zip: Pat
                 central = asvspoof_range(ASVSPOOF_SIZE - 16 * 1024 * 1024, ASVSPOOF_SIZE)
             with english_archive() as archive:
                 candidates = asvspoof_candidates(archive)
-        elif name == "speech_ru":
-            candidates = ruasd_candidates(api, revisions[RUASD], downloads, limits)
         else:
-            candidates = haim_candidates(api, revisions[HAIM])
+            candidates = ruasd_candidates(api, revisions[RUASD], downloads, limits)
         if not candidates:
             raise ValueError(f"В источнике {name} не найдено записей")
         print(f"{name}: {len(candidates)} кандидатов", flush=True)
@@ -425,6 +357,5 @@ def prepare_custom(output: Path, limits: tuple[int, int, int], asvspoof_zip: Pat
         "seed": 42,
         "asvspoof": {"url": ASVSPOOF, "version": "2019-LA", "license": "Open Data Commons Attribution"},
         RUASD: {"revision": revisions[RUASD], "license": "CC BY-NC-SA 4.0"},
-        HAIM: {"revision": revisions[HAIM], "license": "CC BY-NC 4.0", "train_prefix_bytes": MUSIC_TRAIN_PREFIX},
     })
     return output / "manifest.csv"

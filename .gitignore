@@ -36,7 +36,7 @@ __pycache__/
 /deepfake-video/
 /kaggle_artifacts.zip
 
-# Комплекты для анализа речи и музыки
+# Комплект для анализа речи
 !/data/speech-tf-v2/
 /data/speech-tf-v2/*
 !/data/speech-tf-v2/bundle/
@@ -47,13 +47,6 @@ __pycache__/
 /data/speech-tf-v2/encoder/*
 !/data/speech-tf-v2/encoder/provenance.json
 !/data/speech-tf-v2/encoder/LICENSE
-
-!/data/music-tf-v4/
-/data/music-tf-v4/*
-!/data/music-tf-v4/bundle/
-/data/music-tf-v4/bundle/*
-!/data/music-tf-v4/bundle/model.keras
-!/data/music-tf-v4/bundle/selection.json
 
 # Чекпойнт EfficientNet-B4 для видеоансамбля
 !/data/video/
@@ -77,11 +70,9 @@ __pycache__/
 
 # Самостоятельные загрузчики проверочных корпусов
 /scripts/download_pyara.py
-/scripts/download_unlabelled_music.py
 
 # Отдельные комплекты прежних детекторов
 /vendor/aasist/
-/vendor/sonics/
 
 # Локальная документация и материалы проекта
 /docs/
