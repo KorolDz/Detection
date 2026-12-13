@@ -1,0 +1,1 @@
+-e .[speech-tf,video]
